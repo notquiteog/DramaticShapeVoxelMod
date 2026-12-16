@@ -1,3 +1,22 @@
+# Metal vertex-attribute locations (iOS 3D) — 2026-12-16
+
+Port of scottcandy34/DramaticShapeVoxelMod-latest PR #23 (a8a0f580). Under
+LOVE 12 Metal, custom attributes without explicit locations were translated
+into slots 0/1 owned by VertexPosition/VertexTexCoord, so the scene shader
+failed to compile and 3D never enabled on iOS. Voxel3D.attrLocDefine() emits
+VOXEL_ATTR_LOC(n) = layout(location = n) only when the renderer name reports
+Metal, and nothing elsewhere. This fork also pins CanopyBillboard
+(VertexCanopy 4, VertexInstanceOffset 5), ShadowMap and TowerGraveMist besides
+Voxel3D/Water/ForestAtmos (VertexShade, RayDir, AtmosData, MistGround at 3);
+each shader keeps an #ifndef guard so prefix-free sources still compile.
+Evidence: LuaJIT 2.1 compile (672 files), shadow/scene-shader-failure suites
+pass, scratch macro-selection and preprocessor-expansion checks; user-reported
+iOS run of the packaged 1.58.3 test ZIP: 3D now enables. Not verified here:
+live iOS/desktop rendering (no engine/GPU in the cloud container), the
+engine-dependent main suite. Open, unrelated: SELECT cycles camera angles only
+in Gen 1 overworld; Gen 2/3 rely on key 3 or the VOXEL options row (user
+reported SELECT not changing the angle; game not yet identified).
+
 # Consolidated worker release 1.58.3 — 2026-10-23
 
 Merged complete Hoenn a260268e, Kanto 82529dee and interiors 6598910f ancestry,
