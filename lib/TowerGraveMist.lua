@@ -69,14 +69,18 @@ end
 local function fogShader()
   if shaderTried then return softShader end
   shaderTried = true
-  local ok, made = pcall(love.graphics.newShader, [[
+  local ok, made = pcall(love.graphics.newShader,
+    (Voxel3D.attrLocDefine and Voxel3D.attrLocDefine() or "") .. [[
     uniform mat4 vp;
     uniform mat4 model;
     uniform vec3 eye;
     uniform float pull;
     uniform vec3 curve;
     #ifdef VERTEX
-    attribute float MistGround;
+#ifndef VOXEL_ATTR_LOC
+#define VOXEL_ATTR_LOC(n)
+#endif
+    VOXEL_ATTR_LOC(3) attribute float MistGround;
 
     vec4 position(mat4 transform_projection, vec4 vertex_position) {
       vec4 w = model * vertex_position;

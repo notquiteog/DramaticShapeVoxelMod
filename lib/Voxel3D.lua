@@ -112,7 +112,7 @@ local SHADER = [[
   uniform vec4 fogBounds;     // FULL: actual loaded rectangle with scenery margin
   uniform vec3 fogOrigin;     // optional ground-centred distance budget
   uniform vec4 fogInfo;       // density, start, heightK; density 0 = clear
-  attribute float VertexShade;
+  VOXEL_ATTR_LOC(3) attribute float VertexShade;
   vec4 position(mat4 transform_projection, vec4 vertex_position) {
     vertex_position=placedVertex(vertex_position);
     // Existing six-float layout: only dock pane shades carry a +64 tag.
@@ -779,6 +779,7 @@ local BARK_NEW = [[
 local barkStart,barkEnd=SHADER:find(BARK_OLD,1,true)
 local DETAIL_SHADER=barkStart and (SHADER:sub(1,barkStart-1)..BARK_NEW..SHADER:sub(barkEnd+1))or SHADER
 local function compileSceneShader(prefix)
+ prefix=Voxel3D.attrLocDefine()..prefix
  local ok,sh=pcall(love.graphics.newShader,prefix..DETAIL_SHADER)
  if not ok and DETAIL_SHADER~=SHADER then ok,sh=pcall(love.graphics.newShader,prefix..SHADER)end
  if not ok then
@@ -978,6 +979,28 @@ function Voxel3D.metalRenderer()
   return info:find("metal", 1, true) ~= nil
       or (info:find("apple", 1, true) ~= nil
           and info:find("opengl es", 1, true) ~= nil)
+end
+
+-- Prefix for every shader that declares its own vertex attributes
+-- (VertexShade, VertexCanopy, VertexInstanceOffset, MistGround, RayDir,
+-- AtmosData). Under the Metal backend the shader is translated with an
+-- attribute slot per declaration, and an attribute with no explicit location
+-- is handed slot 0, 1, ... -- which the built-ins already hold
+-- (VertexPosition = 0, VertexTexCoord = 1, VertexColor = 2), so the
+-- translated shader refuses to compile. Pinning the custom ones to 3 and up
+-- clears that. Everywhere else the macro expands to nothing, because
+-- `layout(location)` is not accepted by GLSL / GLSL ES 1.x. Locations used:
+-- VertexShade 3, VertexCanopy 4, VertexInstanceOffset 5; shaders without
+-- VertexShade start their own attribute at 3.
+function Voxel3D.attrLocDefine()
+  local metal = false
+  if love and love.graphics and love.graphics.getRendererInfo then
+    local ok, name = pcall(love.graphics.getRendererInfo)
+    metal = ok and type(name) == "string"
+        and name:lower():find("metal", 1, true) ~= nil
+  end
+  return metal and "#define VOXEL_ATTR_LOC(n) layout(location = n)\n"
+                or "#define VOXEL_ATTR_LOC(n)\n"
 end
 
 -- Whether the 3D path can run at all. False on a headless test run (no

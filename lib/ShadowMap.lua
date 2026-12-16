@@ -124,7 +124,7 @@ local SHADER = [[
   varying float vForestOpaque;
 #ifdef VERTEX
 ]] .. V.require("CanopyBillboard").shader .. [[
-  attribute float VertexShade;
+  VOXEL_ATTR_LOC(3) attribute float VertexShade;
   uniform vec3 canopyEye;
   uniform mat4 lightVP;
   uniform mat4 model;
@@ -232,9 +232,19 @@ ShadowMap.uvVP = IDENTITY
 -- ShadowMap.BIAS expressed in the [0,1] depth the map stores
 ShadowMap.bias = 0
 
+-- Metal attribute-location prefix (see Voxel3D.attrLocDefine); a suite that
+-- stubs Voxel3D gets the plain build, which the shader's own guard accepts.
+local function attrLocDefine()
+  local ok, Voxel3D = pcall(V.require, "Voxel3D")
+  if ok and type(Voxel3D) == "table" and Voxel3D.attrLocDefine then
+    return Voxel3D.attrLocDefine()
+  end
+  return ""
+end
+
 local function getShader()
   if shader == nil then
-    local ok, sh = pcall(love.graphics.newShader, SHADER)
+    local ok, sh = pcall(love.graphics.newShader, attrLocDefine() .. SHADER)
     shader = (ok and sh) or false
   end
   return shader or nil
