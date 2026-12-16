@@ -134,7 +134,10 @@ uniform mat4 vp;
 uniform mat4 model;
 uniform mat4 sunVP;
 uniform vec3 curve;          // xy = the focus in world XZ, z = k; 0 = off
-attribute float VertexShade;
+#ifndef VOXEL_ATTR_LOC
+#define VOXEL_ATTR_LOC(n)
+#endif
+VOXEL_ATTR_LOC(3) attribute float VertexShade;
 
 vec4 position(mat4 transform_projection, vec4 vertex_position) {
   vShade = VertexShade;
@@ -652,6 +655,16 @@ end
 
 Water._trainSource = trainSource       -- named for the suite
 
+-- Metal attribute-location prefix (see Voxel3D.attrLocDefine); a suite that
+-- stubs Voxel3D gets the plain build, which the shader's own guard accepts.
+local function attrLocDefine()
+  local ok, Voxel3D = pcall(V.require, "Voxel3D")
+  if ok and type(Voxel3D) == "table" and Voxel3D.attrLocDefine then
+    return Voxel3D.attrLocDefine()
+  end
+  return ""
+end
+
 local function source(grid, skyOnly, bare, native)
   local src = (bare and "#define EFFECT_PREC\n" or "#define EFFECT_PREC mediump\n") .. SHADER_SRC
   src = src:gsub("//@CRATERS", (craterSource():gsub("%%", "%%%%")))
@@ -660,7 +673,7 @@ local function source(grid, skyOnly, bare, native)
   local clouds
   if native or skyOnly then local ok,result=pcall(V.require,'Clouds');if ok then clouds=result end end
   src=src:gsub("//@CLOUDS",function()return clouds and clouds.glsl or 'vec4 cloudAt(vec3 d){return vec4(0.0);}'end)
-  local head = ("#define RAY_STEPS %d\n#define RAY_REFINE %d\n"
+  local head = attrLocDefine() .. ("#define RAY_STEPS %d\n#define RAY_REFINE %d\n"
                 .. "#define WAVE_STEPS %d\n#define WAVE_STRIDE %.1f\n")
     :format(Water.RAY_STEPS, Water.RAY_REFINE, Water.WAVE_STEPS,
             Water.WAVE_STRIDE)

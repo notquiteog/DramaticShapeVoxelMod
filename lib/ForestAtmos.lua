@@ -406,7 +406,10 @@ ForestAtmos.layoutFor = layoutFor
 local RAY_SHADER = [[
   varying vec3 vRay;
 #ifdef VERTEX
-  attribute vec3 RayDir;
+#ifndef VOXEL_ATTR_LOC
+#define VOXEL_ATTR_LOC(n)
+#endif
+  VOXEL_ATTR_LOC(3) attribute vec3 RayDir;
   vec4 position(mat4 transform_projection, vec4 vertex_position) {
     vRay = RayDir;
     return transform_projection * vertex_position;
@@ -538,6 +541,16 @@ local RAY_SHADER = [[
 #endif
 ]]
 
+-- Metal attribute-location prefix (see Voxel3D.attrLocDefine); a suite that
+-- stubs Voxel3D gets the plain build, which the shader's own guard accepts.
+local function attrLocDefine()
+  local ok, Voxel3D = pcall(V.require, "Voxel3D")
+  if ok and type(Voxel3D) == "table" and Voxel3D.attrLocDefine then
+    return Voxel3D.attrLocDefine()
+  end
+  return ""
+end
+
 local function rayShaderFor(steps)
   local key = "ray" .. steps
   local s = shaders[key]
@@ -546,7 +559,7 @@ local function rayShaderFor(steps)
     shaders[key] = false
     return nil
   end
-  local src = "#define STEPS " .. steps .. "\n" .. RAY_SHADER
+  local src = attrLocDefine() .. "#define STEPS " .. steps .. "\n" .. RAY_SHADER
   local ok, sh = pcall(love.graphics.newShader, src)
   if not ok then
     say(key, "ray shader refused -- beams off, fog stays: "
@@ -630,7 +643,10 @@ local PART_SHADER = [[
   uniform float size;
   uniform vec2 sway;       // wander amplitude: horizontal, vertical
   uniform float blinky;    // 0 = steady motes, 1 = blinking fireflies
-  attribute vec4 AtmosData;    // corner x, corner y, phase, rate
+#ifndef VOXEL_ATTR_LOC
+#define VOXEL_ATTR_LOC(n)
+#endif
+  VOXEL_ATTR_LOC(3) attribute vec4 AtmosData;    // corner x, corner y, phase, rate
   vec4 position(mat4 transform_projection, vec4 vertex_position) {
     float ph = AtmosData.z;
     float rt = AtmosData.w;
@@ -686,7 +702,7 @@ local function partShader()
     shaders.part = false
     return nil
   end
-  local ok, sh = pcall(love.graphics.newShader, PART_SHADER)
+  local ok, sh = pcall(love.graphics.newShader, attrLocDefine() .. PART_SHADER)
   shaders.part = (ok and sh) or false
   return shaders.part or nil
 end
